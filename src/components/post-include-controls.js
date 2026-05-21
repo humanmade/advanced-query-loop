@@ -54,6 +54,38 @@ export const PostIncludeControls = ( {
 	);
 
 	/**
+	 * Fetch titles for already-selected posts so FormTokenField can display
+	 * them without storing titles in the block attribute (and thus the REST URL).
+	 */
+	const selectedPosts = useSelect(
+		( select ) => {
+			const ids = includePosts
+				.map( ( p ) => p.id )
+				.filter( Boolean );
+			if ( ! ids.length ) {
+				return [];
+			}
+			const { getEntityRecords } = select( 'core' );
+			return [ ...multiplePosts, postType ].reduce(
+				( acc, currentPostType ) => {
+					const records = getEntityRecords(
+						'postType',
+						currentPostType,
+						{
+							include: ids,
+							per_page: ids.length,
+							_fields: 'id,title',
+						}
+					);
+					return [ ...acc, ...( records || [] ) ];
+				},
+				[]
+			);
+		},
+		[ includePosts, postType, multiplePosts ]
+	);
+
+	/**
 	 * This useEffect hook is triggered whenever the multiplePosts variable changes.
 	 * It checks if the value of multiplePosts is different from the value of multiplePostsState.
 	 * If the condition is true, it updates the query attribute using the setAttributes function, setting include_posts to an empty array.
@@ -79,24 +111,25 @@ export const PostIncludeControls = ( {
 	}
 
 	/**
-	 * Retrieves the ID of a post based on its title.
+	 * Resolves a post title string to a plain {id} object for storage.
+	 * Only the id is stored — titles are fetched on demand to keep them
+	 * out of the REST API request URL.
 	 *
 	 * @param {string} postTitle - The title of the post.
-	 * @return {Array} An array containing the ID of the post.
+	 * @return {Object|null} An object containing only the ID of the post.
 	 */
 	const getPostId = ( postTitle ) => {
 		const foundPost =
-			includePosts.find(
-				( post ) => decodeEntities( post.title ) === postTitle
+			selectedPosts.find(
+				( post ) =>
+					decodeEntities( post.title.rendered ) === postTitle
 			) ||
 			posts.find(
 				( post ) =>
 					decodeEntities( post.title.rendered.trim() ) === postTitle
 			);
 
-		return foundPost.title.rendered
-			? { id: foundPost.id, title: foundPost.title.rendered }
-			: foundPost;
+		return foundPost ? { id: foundPost.id } : null;
 	};
 
 	if ( ! posts ) {
@@ -120,9 +153,14 @@ export const PostIncludeControls = ( {
 			>
 				<FormTokenField
 					label={ __( 'Posts', 'advanced-query-loop' ) }
-					value={ includePosts.map( ( item ) =>
-						decodeEntities( item.title )
-					) }
+					value={ includePosts.map( ( item ) => {
+						const found = selectedPosts.find(
+							( p ) => p.id === item.id
+						);
+						return found
+							? decodeEntities( found.title.rendered )
+							: String( item.id );
+					} ) }
 					suggestions={ posts.map( ( post ) =>
 						decodeEntities( post?.title?.rendered || '' )
 					) }
@@ -134,9 +172,9 @@ export const PostIncludeControls = ( {
 							query: {
 								...attributes.query,
 								include_posts:
-									titles.map( ( title ) =>
-										getPostId( title )
-									) || [],
+									titles
+										.map( ( title ) => getPostId( title ) )
+										.filter( Boolean ) || [],
 							},
 						} );
 						setSearchArg( '' );
