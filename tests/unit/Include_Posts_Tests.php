@@ -80,7 +80,8 @@ class Include_Posts_Tests extends TestCase {
 	 */
 	public function data_single_post() {
 		return array(
-			'single post with id key'            => array(
+			// Current format: the block editor stores only {id} in include_posts.
+			'single post with id key'                        => array(
 				// Custom data.
 				array(
 					'include_posts' => array(
@@ -93,14 +94,15 @@ class Include_Posts_Tests extends TestCase {
 					'post__in' => array( 123 ),
 				),
 			),
-			'single post with id and other data' => array(
+			// Legacy format: older blocks stored {id, title} in the attribute.
+			// The title is ignored server-side; only the id is extracted.
+			'single post with legacy title field (backward compat)' => array(
 				// Custom data.
 				array(
 					'include_posts' => array(
 						array(
 							'id'    => 456,
 							'title' => 'Sample Post',
-							'type'  => 'post',
 						),
 					),
 				),
@@ -162,7 +164,8 @@ class Include_Posts_Tests extends TestCase {
 					'post__in' => array( 10, 20 ),
 				),
 			),
-			'five posts with mixed data' => array(
+			// Legacy format: older blocks stored {id, title} in the attribute.
+			'five posts with legacy title fields (backward compat)' => array(
 				// Custom data.
 				array(
 					'include_posts' => array(
@@ -188,7 +191,7 @@ class Include_Posts_Tests extends TestCase {
 						),
 					),
 				),
-				// Expected results.
+				// Expected results - titles are ignored, only ids extracted.
 				array(
 					'is_aql'   => true,
 					'post__in' => array( 100, 200, 300, 400, 500 ),
